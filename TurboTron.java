@@ -17,6 +17,9 @@ import java.util.List;
 
 @TeleOp
 public class TurboTron extends OpMode {
+    private int tick;
+    private int speedDivider = 1;
+    private double turretPower;
     private static final double MAX_DRIVE_POWER =   0.80;
     double targetRPM = 4400;
     private static final int CENTER_Y = 120;
@@ -82,35 +85,17 @@ public class TurboTron extends OpMode {
     @RequiresApi(api = Build.VERSION_CODES.GINGERBREAD)
     @Override
     public void loop() {
+        
         updateShooter();
-
-        if (gamepad2.dpad_down && !lastDpadDown) {
-            RedBlue = !RedBlue;
-        }
-        lastDpadDown = gamepad2.dpad_down;
-
-        if (gamepad1.dpad_up && !lastDpadUp) {
-            autoTrack = !autoTrack;
-        }
-        lastDpadUp = gamepad1.dpad_up;
-
-        if (gamepad1.left_stick_button && !lastLeftStickBtn) {
-            isFastSpeed = !isFastSpeed;
-        }
-        lastLeftStickBtn = gamepad1.left_stick_button;
-
+        UpdateToggle();
+        UpdateLights();
+        
         List<Integer> teamTagIds = RedBlue ? blueTagIds : redTagIds;
         telemetry.addData("Tracking team", RedBlue ? "Blue" : "Red");
-
-        if (RedBlue){prism.loadAnimationsFromArtboard(GoBildaPrismDriver.Artboard.ARTBOARD_1);}
-        else if(!RedBlue) {prism.loadAnimationsFromArtboard(GoBildaPrismDriver.Artboard.ARTBOARD_0);}
-        else if (gamepad1.dpad_left){prism.loadAnimationsFromArtboard(GoBildaPrismDriver.Artboard.ARTBOARD_2);}
-
         int tick = bearing.getCurrentPosition();
 
-        if (gamepad2.a) {
-            StartTick = tick;
-        }
+        
+        
         int leftLimit = StartTick + 500;
         int rightLimit = StartTick - 500;
 
@@ -178,50 +163,13 @@ public class TurboTron extends OpMode {
             targetConfirmed = false;
             centered = true;
             int Tick = bearing.getCurrentPosition();
-            int LeftTick = StartTick + 500;
-            int RightTick = StartTick - 500;
-            double turretPower = 0;
-            if (gamepad1.left_bumper && Tick < LeftTick) turretPower = 0.5;
-            if (gamepad1.right_bumper && Tick > RightTick) turretPower = -0.5;
+            ManualTurr();
 
-            if (gamepad1.b) {
-                if (StartTick + 8 > Tick && Tick > StartTick - 8) {
-                    turretPower = 0;
-                } else if (Tick > StartTick) {
-                    turretPower = -0.5;
-                    if (Tick == 20 + StartTick) {
-                        turretPower = 0;
-                    }
-                } else if (Tick < StartTick) {
-                    turretPower = 0.5;
-                    if (Tick == 20 - StartTick) {
-                        turretPower = 0;
-                    }
-                }
-            }
+            
             bearing.HuskySetMotorPower(turretPower);
         }
-
-        //Drive train assignment
-        double speedDivider = isFastSpeed ? 2.0 : 1.0;
-        double rx = (gamepad1.left_stick_x / speedDivider);
-        double y = (gamepad1.left_stick_y / speedDivider);
-        double x = (-gamepad1.right_stick_x / speedDivider);
-
-
-        double frontLeftPower = (-y - x + rx);
-        double frontRightPower = (-y + x - rx);
-        double backRightPower = (y - x - rx);
-        double backLeftPower = (y + x + rx);
-        double peakPower = Math.max(
-                Math.max(Math.abs(frontLeftPower), Math.abs(frontRightPower)),
-                Math.max(Math.abs(backLeftPower), Math.abs(backRightPower)));
-        double powerDivisor = Math.max(1.0, peakPower / MAX_DRIVE_POWER);
-
-        fl.setPower(frontLeftPower / powerDivisor);
-        fr.setPower(frontRightPower / powerDivisor);
-        bl.setPower(backLeftPower / powerDivisor);
-        br.setPower(backRightPower / powerDivisor);
+        TurrReset();
+        UpdateDriveTrain();
 
         //Telemetry data
         telemetry.addData("Turret home ticks", StartTick);
@@ -250,11 +198,72 @@ public class TurboTron extends OpMode {
 
         telemetry.addData("RPM", Fly.getRPM());
     }
+    private void UpdateToggle(){
+        if (gamepad2.dpad_down && !lastDpadDown) {
+            RedBlue = !RedBlue;
+        }
+        lastDpadDown = gamepad2.dpad_down;
 
-    private void UpdateY(){
-        HuskyLens.Block target = null;
-        int errorY = CENTER_Y - target.y;
-        int distanceY = Math.abs(errorY);
+        if (gamepad1.dpad_up && !lastDpadUp) {
+            autoTrack = !autoTrack;
+        }
+        lastDpadUp = gamepad1.dpad_up;
+
+        if (gamepad1.left_stick_button && !lastLeftStickBtn) {
+            isFastSpeed = !isFastSpeed;
+        }
+        lastLeftStickBtn = gamepad1.left_stick_button;
+    }
+    private  void UpdateLights(){ if (RedBlue){prism.loadAnimationsFromArtboard(GoBildaPrismDriver.Artboard.ARTBOARD_1);}
+        else if(!RedBlue) {prism.loadAnimationsFromArtboard(GoBildaPrismDriver.Artboard.ARTBOARD_0);}
+        else if (gamepad1.dpad_left){prism.loadAnimationsFromArtboard(GoBildaPrismDriver.Artboard.ARTBOARD_2);}}
+    private void UpdateDriveTrain(){double speedDivider = isFastSpeed ? 2.0 : 1.0;
+        double rx = (gamepad1.left_stick_x / speedDivider);
+        double y = (gamepad1.left_stick_y / speedDivider);
+        double x = (-gamepad1.right_stick_x / speedDivider);
+
+
+        double frontLeftPower = (-y - x + rx);
+        double frontRightPower = (-y + x - rx);
+        double backRightPower = (y - x - rx);
+        double backLeftPower = (y + x + rx);
+        double peakPower = Math.max(
+                Math.max(Math.abs(frontLeftPower), Math.abs(frontRightPower)),
+                Math.max(Math.abs(backLeftPower), Math.abs(backRightPower)));
+        double powerDivisor = Math.max(1.0, peakPower / MAX_DRIVE_POWER);
+
+        fl.setPower(frontLeftPower / powerDivisor);
+        fr.setPower(frontRightPower / powerDivisor);
+        bl.setPower(backLeftPower / powerDivisor);
+        br.setPower(backRightPower / powerDivisor);}
+
+    private void ManualTurr(){
+        int tick = bearing.getCurrentPosition();
+        int LeftTick = StartTick + 500;
+        int RightTick = StartTick - 500;
+        double turretPower = 0;
+        if (gamepad1.left_bumper && tick < LeftTick) turretPower = 0.5;
+        if (gamepad1.right_bumper && tick > RightTick) turretPower = -0.5;
+    }
+    private void TurrReset(){
+        if (gamepad1.b) {
+        if (StartTick + 8 > tick && tick > StartTick - 8) {
+            turretPower = 0;
+        } else if (tick > StartTick) {
+            turretPower = -0.5;
+            if (tick == 20 + StartTick) {
+                turretPower = 0;
+            }
+        } else if (tick < StartTick) {
+            turretPower = 0.5;
+            if (tick == 20 - StartTick) {
+                turretPower = 0;
+            }
+        }
+    }
+        if (gamepad2.a) {
+            StartTick = tick;
+        }
     }
 
 
