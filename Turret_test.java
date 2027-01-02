@@ -18,7 +18,7 @@ import java.util.List;
 @TeleOp
 public class Turret_test extends OpMode {
     private int tick;
-    int speedDivider;
+    double speedDivider;
     private double turretPower;
     private static final double MAX_DRIVE_POWER =   0.80;
     double targetRPM = 4400;
@@ -109,8 +109,9 @@ public class Turret_test extends OpMode {
          leftLimit = StartTick + 500;
          rightLimit = StartTick - 500;
         if (autoTrack) {
-        TurretX();
-        TurretY();
+            CamTrack();
+            TurretX();
+            TurretY();
         } else{
                 trackedId = -1;
             targetConfirmed = false;
@@ -169,7 +170,7 @@ public class Turret_test extends OpMode {
         }
     }
     private void UpdateDriveTrain(){
-        double speedDivider = isFastSpeed ? 2.0 : 1.0;
+        speedDivider = isFastSpeed ? 2.0 : 1.0;
         double rx = (gamepad1.left_stick_x / speedDivider);
         double y = (gamepad1.left_stick_y / speedDivider);
         double x = (-gamepad1.right_stick_x / speedDivider);
@@ -190,7 +191,7 @@ public class Turret_test extends OpMode {
         br.setPower(backRightPower / powerDivisor);}
     private void ManualTurr(){
         turretPower = 0;
-        int tick = bearing.getCurrentPosition();
+        tick = bearing.getCurrentPosition();
         int LeftTick = StartTick + 500;
         int RightTick = StartTick - 500;
         if (gamepad1.left_bumper && tick < LeftTick) turretPower = 0.5;
@@ -216,7 +217,7 @@ public class Turret_test extends OpMode {
             StartTick = tick;
         }
     }
-    private void TelemetryUpdate() {
+    private void TelemetryUpdate(){
         telemetry.addData("Turret home ticks", StartTick);
         telemetry.addData("Bearing ticks", tick);
         telemetry.addData("Status", "Running");
@@ -243,7 +244,7 @@ public class Turret_test extends OpMode {
                 target = block;
             }
         }}
-    private void TurretX() {
+    private void TurretX(){
         CamTrack();
         tick = bearing.getCurrentPosition();
          trackingRPM = 0.0;
@@ -286,11 +287,11 @@ public class Turret_test extends OpMode {
         }
         bearing.setMotorRPM(trackingRPM);
     }
-private void TurretY() {
+    private void TurretY(){
     CamTrack();
     double HoodAngle = Hood.getPosition();
     DownLimit = StartHood;
-    UpLimit = StartHood + 90;
+    UpLimit = StartHood + .5;
     ControlYRPM = 0.0;
     if (target == null) {
         targetConfirmed = false;
@@ -309,10 +310,10 @@ private void TurretY() {
             int DistanceY = Math.abs(ErrorY);
             if (DistanceY <= STOP_PIXELS) {
                 centeredY = true;
-            } else if (DistanceY >= STOP_PIXELS) {
+            } else if (DistanceY >= RESUME_PIXELS) {
                 centeredY = false;
             }
-            if (centered) {
+            if (centeredY) {
                 actionY = "Centered";
             } else if ((ErrorY > 0 && HoodAngle >= DownLimit)
                     || (ErrorY < 0 && HoodAngle <= UpLimit)) {
